@@ -10,12 +10,14 @@ import { appendAudit } from '../services/auditService.js'
 import { operationsEventBus, publishOperationEvent } from '../events/eventBus.js'
 import { dataSource } from '../config/dataSource.js'
 import { AuditEventEntity } from '../entities/AuditEventEntity.js'
+import { TransactionEntity } from '../entities/TransactionEntity.js'
 import { randomUUID } from 'node:crypto'
 import { metrics } from '../observability/metrics.js'
 
 const asyncRoute = (handler: (req: any, res: any, next: any) => Promise<void>) => (req: any, res: any, next: any) => Promise.resolve(handler(req, res, next)).catch(next)
 export const apiRouter = Router()
 const exportJobs = new Map<string, { id: string; type: string; status: 'QUEUED' | 'PROCESSING' | 'READY'; downloadUrl?: string }>()
+const reportSchedules = new Map<string, { id: string; type: string; cron: string; enabled: boolean }>()
 
 apiRouter.get('/transactions', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1)
@@ -99,10 +101,24 @@ apiRouter.patch('/alerts/:id/status', authorize('FRAUD_ANALYST', 'FINANCE_OPERAT
   res.json(await operationsService.updateAlert(id, parsed.data.status))
 }))
 apiRouter.get('/reports', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.reports())))
+apiRouter.post('/reports/schedule', authorize('FINANCE_OPERATOR', 'ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  const parsed = z.object({ type: z.enum(['FINANCE', 'RISK', 'OPERATIONS', 'COMPLIANCE']), cron: z.string().min(3) }).safeParse(req.body)
+  if (!parsed.success) throw new AppError(400, 'INVALID_SCHEDULE', 'Report schedule is invalid')
+  const id = `RS-${randomUUID().slice(0, 8).toUpperCase()}`
+  const schedule = { id, type: parsed.data.type, cron: parsed.data.cron, enabled: true }
+  reportSchedules.set(id, schedule)
+  publishOperationEvent('report.schedule.created', schedule)
+  res.status(201).json(schedule)
+}))
+apiRouter.get('/reports/schedules', authorize('FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json([...reportSchedules.values()])))
 apiRouter.get('/customers/:id', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (req, res) => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
   if (!id) throw new AppError(400, 'INVALID_ID', 'Customer id is required')
-  res.json(await operationsService.customer(id))
+  const customer = await operationsService.customer(id)
+  const recentTransactions = await dataSource.getRepository(TransactionEntity).find({
+    where: { customer: customer.name }, order: { createdAt: 'DESC' }, take: 10,
+  })
+  res.json({ ...customer, recentTransactions })
 }))
 apiRouter.get('/settings/workspace', authorize('ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.settings())))
 apiRouter.patch('/settings/workspace', authorize('ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {

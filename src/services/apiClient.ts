@@ -29,6 +29,7 @@ export type Customer = {
   transactionCount: number
   riskScore: number
   tags: string[]
+  recentTransactions?: Array<{ reference: string; createdAt: string; channel: string; provider: string; amount: number; status: string }>
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -156,6 +157,13 @@ export const apiClient = {
   },
   getReports() {
     return request<Report[]>('/api/v1/reports')
+  },
+  scheduleReport(type: 'FINANCE' | 'RISK' | 'OPERATIONS' | 'COMPLIANCE', cron: string) {
+    return privilegedRequest<{ id: string; type: string; cron: string; enabled: boolean }>('/api/v1/reports/schedule', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ type, cron }),
+    })
   },
   getCustomer(id: string) {
     return request<Customer>(`/api/v1/customers/${id}`)
