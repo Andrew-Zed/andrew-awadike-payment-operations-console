@@ -162,6 +162,23 @@ tbody tr:hover { background: #fafaff; }
 .matched { display: inline-flex; align-items: center; gap: 5px; color: #087a50; font-size: 8px; }
 .resolve-button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; color: #6255db; background: #eeecff; border: 0; border-radius: 5px; font-size: 8px; font-weight: 700; }
 .loading-state { display: grid; place-items: center; min-height: 240px; color: #969dab; font-size: 11px; }
+.login-page { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; background: #111827; }
+.login-brand { display: flex; flex-direction: column; justify-content: center; padding: 8vw; color: #fff; background: radial-gradient(circle at 30% 40%, rgba(109,93,252,.35), transparent 32%), #111827; }
+.login-brand span { display: grid; place-items: center; width: 58px; height: 58px; background: #6d5dfc; border-radius: 13px; font: 500 14px 'DM Mono', monospace; }
+.login-brand h1 { margin: 24px 0 8px; font-size: 56px; letter-spacing: -.06em; }
+.login-brand p { margin: 0; color: #929bad; font-size: 13px; }
+.login-panel { display: flex; flex-direction: column; justify-content: center; padding: 8vw; background: #f3f5f8; }
+.login-panel > div:first-child p { margin: 0 0 8px; color: #6d5dfc; font: 500 9px 'DM Mono', monospace; letter-spacing: .1em; }
+.login-panel h2 { margin: 0 0 8px; font-size: 28px; }
+.login-panel > div:first-child span { color: #969dab; font-size: 11px; }
+.login-panel form { display: flex; flex-direction: column; gap: 14px; margin-top: 28px; }
+.login-panel label { display: flex; flex-direction: column; gap: 7px; color: #667084; font-size: 10px; font-weight: 600; }
+.login-panel input { padding: 12px; background: #fff; border: 1px solid #dfe3ea; border-radius: 6px; outline: 0; }
+.login-panel form button { padding: 12px; color: #fff; background: #6d5dfc; border: 0; border-radius: 6px; font-weight: 700; }
+.login-error { color: #c83237; }
+.demo-accounts { display: flex; flex-direction: column; gap: 5px; margin-top: 24px; padding: 14px; background: #fff; border: 1px solid #e1e4ea; border-radius: 7px; }
+.demo-accounts strong { font-size: 9px; }
+.demo-accounts span, .demo-accounts small { color: #969dab; font-size: 8px; }
 .compact .metric-card { min-height: 130px; }
 .settlement-settled { color: #087a50; background: #def8ed; }
 .settlement-processing { color: #6255db; background: #eeecff; }

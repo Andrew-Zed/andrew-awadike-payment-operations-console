@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download, Filter, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 
 const formatNgn = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 
 export function TransactionsPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ['transactions'], queryFn: mockApi.getTransactions })
+  const { data = [], isLoading } = useQuery({ queryKey: ['transactions'], queryFn: async () => (await apiClient.getTransactions()).items })
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('ALL')
   const filtered = useMemo(() => data.filter((item) => {

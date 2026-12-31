@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle, ChevronRight, FileWarning, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 import type { FraudCaseStatus } from '../../types/domain'
 
 const formatNgn = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 
 export function FraudPage() {
   const queryClient = useQueryClient()
-  const { data = [], isLoading } = useQuery({ queryKey: ['fraud'], queryFn: mockApi.getFraudCases })
+  const { data = [], isLoading } = useQuery({ queryKey: ['fraud'], queryFn: apiClient.getFraudCases })
   const [selectedId, setSelectedId] = useState('FC-1042')
   const selected = data.find((item) => item.id === selectedId) ?? data[0]
-  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: FraudCaseStatus }) => mockApi.updateFraudCase(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fraud'] }) })
+  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: FraudCaseStatus }) => apiClient.updateFraudCase(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fraud'] }) })
 
   return (
     <div className="page">

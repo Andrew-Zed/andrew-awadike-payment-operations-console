@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle, CircleAlert, RefreshCw } from 'lucide-react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 import type { ReconciliationStatus } from '../../types/domain'
 
 const formatNgn = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 
 export function ReconciliationPage() {
   const queryClient = useQueryClient()
-  const { data = [], isLoading } = useQuery({ queryKey: ['reconciliation'], queryFn: mockApi.getReconciliationItems })
-  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: ReconciliationStatus }) => mockApi.resolveReconciliation(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reconciliation'] }) })
+  const { data = [], isLoading } = useQuery({ queryKey: ['reconciliation'], queryFn: apiClient.getReconciliationItems })
+  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: ReconciliationStatus }) => apiClient.resolveReconciliation(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reconciliation'] }) })
   const exceptions = data.filter((item) => item.status !== 'MATCHED')
 
   return (

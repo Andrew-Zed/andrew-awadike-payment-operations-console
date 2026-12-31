@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 
 export function AuditPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ['audit'], queryFn: mockApi.getAuditEntries })
+  const { data = [], isLoading } = useQuery({ queryKey: ['audit'], queryFn: apiClient.getAuditEntries })
   const [query, setQuery] = useState('')
   const filtered = useMemo(() => data.filter((item) => `${item.actor} ${item.action} ${item.resource}`.toLowerCase().includes(query.toLowerCase())), [data, query])
   return (
