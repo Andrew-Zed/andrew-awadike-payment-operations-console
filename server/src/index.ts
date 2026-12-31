@@ -14,9 +14,12 @@ import { authenticate, login } from './security/auth.js'
 import { discovery, buildAuthorizationUrl, authorizationCodeGrant } from 'openid-client'
 import { issueToken } from './security/auth.js'
 import { randomUUID } from 'node:crypto'
+import { metricsRouter } from './routes/metrics.js'
+import { log } from './observability/logger.js'
 
 const app = express()
 app.use(requestContext)
+app.use('/system', metricsRouter)
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? 'http://127.0.0.1:4173' }))
 app.use(cookieParser())
 app.use(express.json({ limit: '100kb' }))
@@ -90,4 +93,4 @@ app.use(errorHandler)
 const port = Number(process.env.PORT) || 4000
 await dataSource.initialize()
 await seed()
-app.listen(port, () => console.log(`PayOps API listening on http://127.0.0.1:${port}`))
+app.listen(port, () => log('info', 'PayOps API listening', { port }))
