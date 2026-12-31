@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, CircleHelp, LayoutDashboard, Search, ShieldAlert, SlidersHorizontal, WalletCards } from 'lucide-react'
+import { Activity, Bell, BellRing, CalendarClock, ChevronDown, CircleHelp, FileBarChart, FileLock, LayoutDashboard, Search, Settings, ShieldAlert, SlidersHorizontal, UserRound, WalletCards } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 const navigation = [
@@ -6,6 +6,13 @@ const navigation = [
   { to: '/transactions', label: 'Transactions', icon: WalletCards },
   { to: '/fraud', label: 'Fraud investigation', icon: ShieldAlert },
   { to: '/reconciliation', label: 'Reconciliation', icon: SlidersHorizontal },
+  { to: '/settlements', label: 'Settlements', icon: CalendarClock },
+  { to: '/providers', label: 'Provider health', icon: Activity },
+  { to: '/alerts', label: 'Alerts & incidents', icon: BellRing },
+  { to: '/customers', label: 'Customer 360', icon: UserRound },
+  { to: '/audit', label: 'Audit trail', icon: FileLock },
+  { to: '/reports', label: 'Reports', icon: FileBarChart },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export function AppShell() {

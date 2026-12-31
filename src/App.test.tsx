@@ -43,4 +43,17 @@ describe('payment operations console', () => {
     expect(screen.getByText('PAY-002')).toBeInTheDocument()
     expect(screen.queryByText('PAY-001')).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['/settlements', 'Settlements'],
+    ['/providers', 'Provider health'],
+    ['/alerts', 'Alerts & incidents'],
+    ['/audit', 'Audit trail'],
+    ['/reports', 'Reports'],
+    ['/customers', 'Customer 360'],
+    ['/settings', 'Settings'],
+  ])('renders the complete %s workspace', async (route, heading) => {
+    renderApp(route)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+  })
 })
