@@ -27,4 +27,5 @@ For PostgreSQL production:
 DB_TYPE=postgres DATABASE_URL=postgresql://... npm run start
 ```
 
-Production uses `synchronize: false`; add and run TypeORM migrations before deployment.
+Production uses `synchronize: false`. Run the initial migration in
+`src/migrations/InitialSchema.ts` before deployment.
