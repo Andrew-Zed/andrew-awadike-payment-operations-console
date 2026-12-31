@@ -10,6 +10,8 @@ import { OperationsAlertEntity } from './entities/OperationsAlertEntity.js'
 import { ReportEntity } from './entities/ReportEntity.js'
 import { CustomerEntity } from './entities/CustomerEntity.js'
 import { SettingsEntity } from './entities/SettingsEntity.js'
+import { ReconciliationRuleEntity } from './entities/ReconciliationRuleEntity.js'
+import { FraudRuleEntity } from './entities/FraudRuleEntity.js'
 
 const customers = ['Adebayo Johnson', 'Ngozi Eze', 'Tunde Bakare', 'Fatima Bello', 'Chidi Okafor']
 const providers = ['Paystack', 'Flutterwave', 'Interswitch', 'Providus', 'Wema']
@@ -80,4 +82,15 @@ export async function seed(database: DataSource = dataSource) {
   await customerRepo.save({ id: 'CUST-88421', name: 'Adebayo Johnson', email: 'adebayo.j@example.com', phone: '+234 803 *** 9012', status: 'VERIFIED', lifetimeVolume: 2845000, transactionCount: 142, riskScore: 18, tags: ['VIP', 'Verified', 'Low risk'] } as CustomerEntity)
   const settingsRepo = database.getRepository(SettingsEntity)
   await settingsRepo.save({ key: 'workspace', value: { operationalAlerts: true, mfaRequired: true, environment: 'PRODUCTION' } } as SettingsEntity)
+  const reconRuleRepo = database.getRepository(ReconciliationRuleEntity)
+  await reconRuleRepo.save([
+    { id: 'RR-EXACT', provider: 'Paystack', name: 'Exact reference and amount', priority: 1, matchMode: 'EXACT', amountTolerance: 0, dateToleranceDays: 0, enabled: true } as ReconciliationRuleEntity,
+    { id: 'RR-FUZZY', provider: 'Paystack', name: 'Amount tolerance', priority: 2, matchMode: 'FUZZY', amountTolerance: 100, dateToleranceDays: 1, enabled: true } as ReconciliationRuleEntity,
+  ])
+  const fraudRuleRepo = database.getRepository(FraudRuleEntity)
+  await fraudRuleRepo.save([
+    { id: 'FR-AMOUNT', name: 'High amount', type: 'AMOUNT', mode: 'ACTIVE', threshold: 200000, score: 35, version: '1.0', enabled: true, config: { currency: 'NGN' } } as FraudRuleEntity,
+    { id: 'FR-RISK', name: 'Elevated risk score', type: 'RISK_SCORE', mode: 'ACTIVE', threshold: 70, score: 45, version: '1.0', enabled: true, config: {} } as FraudRuleEntity,
+    { id: 'FR-VELOCITY', name: 'Velocity anomaly', type: 'VELOCITY', mode: 'SHADOW', threshold: 60, score: 20, version: '1.0', enabled: true, config: { windowMinutes: 10 } } as FraudRuleEntity,
+  ])
 }

@@ -23,7 +23,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('payops_user', JSON.stringify(response.user))
       setUser(response.user)
     },
-    logout() {
+    async logout() {
+      await apiClient.logout().catch(() => undefined)
       localStorage.removeItem('payops_token')
       localStorage.removeItem('payops_user')
       setUser(null)

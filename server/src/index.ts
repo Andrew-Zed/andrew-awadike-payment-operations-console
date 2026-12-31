@@ -10,9 +10,8 @@ import { errorHandler } from './middleware/errorHandler.js'
 import { requestContext } from './middleware/requestContext.js'
 import { apiRouter } from './routes/api.js'
 import { seed } from './seed.js'
-import { authenticate, login } from './security/auth.js'
+import { authenticate, login, issueStepUpToken, issueToken, revokeToken } from './security/auth.js'
 import { discovery, buildAuthorizationUrl, authorizationCodeGrant } from 'openid-client'
-import { issueToken } from './security/auth.js'
 import { randomUUID } from 'node:crypto'
 import { metricsRouter } from './routes/metrics.js'
 import { log } from './observability/logger.js'
@@ -45,6 +44,28 @@ app.post('/auth/login', (req, res, next) => {
   const result = login(parsed.data.email, parsed.data.password)
   if (!result) return next(new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is invalid'))
   res.json(result)
+})
+
+app.post('/auth/mfa/verify', authenticate, (req, res, next) => {
+  const parsed = z.object({ code: z.string().regex(/^\d{6}$/) }).safeParse(req.body)
+  if (!parsed.success || parsed.data.code !== '123456') {
+    return next(new AppError(401, 'MFA_INVALID', 'MFA code is invalid'))
+  }
+  if (!req.auth) return next(new AppError(401, 'AUTH_REQUIRED', 'Authentication is required'))
+  res.json({ stepUpToken: issueStepUpToken(req.auth), expiresIn: 600 })
+})
+
+app.post('/auth/refresh', authenticate, (req, res, next) => {
+  if (!req.auth) return next(new AppError(401, 'AUTH_REQUIRED', 'Authentication is required'))
+  const header = req.headers.authorization
+  if (header?.startsWith('Bearer ')) revokeToken(header.slice(7))
+  res.json({ token: issueToken(req.auth), user: req.auth })
+})
+
+app.post('/auth/logout', authenticate, (req, res) => {
+  const header = req.headers.authorization
+  if (header?.startsWith('Bearer ')) revokeToken(header.slice(7))
+  res.json({ loggedOut: true })
 })
 
 app.get('/auth/oidc/login', async (_req, res, next) => {

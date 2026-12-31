@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { AppError } from '../errors/AppError.js'
-import { authorize } from '../security/auth.js'
+import { authorize, requireStepUp } from '../security/auth.js'
 import { idempotency, requireIdempotency } from '../middleware/idempotency.js'
 import { operationsService } from '../services/operationsService.js'
 import { runReconciliation } from '../services/reconciliationEngine.js'
@@ -10,6 +10,7 @@ import { appendAudit } from '../services/auditService.js'
 import { operationsEventBus, publishOperationEvent } from '../events/eventBus.js'
 import { dataSource } from '../config/dataSource.js'
 import { AuditEventEntity } from '../entities/AuditEventEntity.js'
+import { metrics } from '../observability/metrics.js'
 
 const asyncRoute = (handler: (req: any, res: any, next: any) => Promise<void>) => (req: any, res: any, next: any) => Promise.resolve(handler(req, res, next)).catch(next)
 export const apiRouter = Router()
@@ -21,7 +22,8 @@ apiRouter.get('/transactions', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPE
   res.json(await operationsService.transactions(page, limit, status))
 }))
 apiRouter.get('/fraud-cases', authorize('VIEWER', 'FRAUD_ANALYST', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.fraudCases())))
-apiRouter.patch('/fraud-cases/:id/status', authorize('FRAUD_ANALYST', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+apiRouter.patch('/fraud-cases/:id/status', authorize('FRAUD_ANALYST', 'ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  metrics.privilegedActions += 1
   const parsed = z.object({ status: z.enum(['OPEN', 'INVESTIGATING', 'ESCALATED', 'CLEARED']) }).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_STATUS', 'Invalid fraud case status', parsed.error.flatten())
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
@@ -36,7 +38,8 @@ apiRouter.patch('/fraud-cases/:id/status', authorize('FRAUD_ANALYST', 'ADMIN'), 
   res.json(item)
 }))
 apiRouter.get('/reconciliation', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.reconciliation())))
-apiRouter.patch('/reconciliation/:id/status', authorize('FINANCE_OPERATOR', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+apiRouter.patch('/reconciliation/:id/status', authorize('FINANCE_OPERATOR', 'ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  metrics.privilegedActions += 1
   const parsed = z.object({ status: z.enum(['MATCHED', 'MISMATCH', 'MISSING_INTERNAL', 'MISSING_PROVIDER']) }).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_STATUS', 'Invalid reconciliation status', parsed.error.flatten())
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
@@ -53,14 +56,16 @@ apiRouter.patch('/reconciliation/:id/status', authorize('FINANCE_OPERATOR', 'ADM
 apiRouter.get('/audit', authorize('ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.audit())))
 apiRouter.get('/audit-events', authorize('ADMIN'), asyncRoute(async (_req, res) => res.json(await dataSource.getRepository(AuditEventEntity).find({ order: { timestamp: 'DESC' } }))))
 apiRouter.get('/summary', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.summary())))
-apiRouter.post('/reconciliation/runs', authorize('FINANCE_OPERATOR', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+apiRouter.post('/reconciliation/runs', authorize('FINANCE_OPERATOR', 'ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  metrics.reconciliationRuns += 1
   const parsed = z.object({ provider: z.string().min(1) }).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_PROVIDER', 'Provider is required')
   const result = await runReconciliation(parsed.data.provider, res.locals.correlationId)
   publishOperationEvent('reconciliation.run.completed', result)
   res.json(result)
 }))
-apiRouter.post('/fraud/rules/evaluate', authorize('FRAUD_ANALYST', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+apiRouter.post('/fraud/rules/evaluate', authorize('FRAUD_ANALYST', 'ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  metrics.fraudEvaluations += 1
   const parsed = z.object({ transactionId: z.string().min(1) }).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_TRANSACTION', 'Transaction id is required')
   const result = await evaluateFraudRules(parsed.data.transactionId)
@@ -84,7 +89,7 @@ apiRouter.get('/events', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR'
 apiRouter.get('/settlements', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.settlements())))
 apiRouter.get('/providers', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.providers())))
 apiRouter.get('/alerts', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.alerts())))
-apiRouter.patch('/alerts/:id/status', authorize('FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+apiRouter.patch('/alerts/:id/status', authorize('FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
   const parsed = z.object({ status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']) }).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_STATUS', 'Invalid alert status', parsed.error.flatten())
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
@@ -98,7 +103,7 @@ apiRouter.get('/customers/:id', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OP
   res.json(await operationsService.customer(id))
 }))
 apiRouter.get('/settings/workspace', authorize('ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.settings())))
-apiRouter.patch('/settings/workspace', authorize('ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+apiRouter.patch('/settings/workspace', authorize('ADMIN'), requireStepUp, requireIdempotency, idempotency, asyncRoute(async (req, res) => {
   const parsed = z.record(z.string(), z.unknown()).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_SETTINGS', 'Invalid settings payload', parsed.error.flatten())
   res.json(await operationsService.updateSettings(parsed.data))

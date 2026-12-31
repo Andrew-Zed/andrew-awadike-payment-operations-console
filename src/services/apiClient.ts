@@ -46,7 +46,29 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const error = body.error
     throw new Error(typeof error === 'string' ? error : error?.message ?? `HTTP_${response.status}`)
   }
+
   return response.json() as Promise<T>
+}
+
+async function ensureStepUp(): Promise<string> {
+  const stored = sessionStorage.getItem('payops_step_up')
+  if (stored) return stored
+  const code = window.prompt('Enter your 6-digit MFA code (demo: 123456)')
+  if (!code) throw new Error('STEP_UP_CANCELLED')
+  const response = await request<{ stepUpToken: string }>('/auth/mfa/verify', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  })
+  sessionStorage.setItem('payops_step_up', response.stepUpToken)
+  return response.stepUpToken
+}
+
+async function privilegedRequest<T>(path: string, options: RequestInit): Promise<T> {
+  const stepUpToken = await ensureStepUp()
+  return request<T>(path, {
+    ...options,
+    headers: { ...options.headers, 'x-step-up-token': stepUpToken },
+  })
 }
 
 export const apiClient = {
@@ -55,6 +77,12 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
+  },
+  refresh() {
+    return request<LoginResponse>('/auth/refresh', { method: 'POST' })
+  },
+  logout() {
+    return request<{ loggedOut: boolean }>('/auth/logout', { method: 'POST' })
   },
   async getTransactions(status = 'ALL') {
     const query = status === 'ALL' ? '' : `&status=${encodeURIComponent(status)}`
@@ -66,7 +94,7 @@ export const apiClient = {
     return request<FraudCase[]>('/api/v1/fraud-cases')
   },
   updateFraudCase(id: string, status: FraudCaseStatus) {
-    return request<FraudCase>(`/api/v1/fraud-cases/${id}/status`, {
+    return privilegedRequest<FraudCase>(`/api/v1/fraud-cases/${id}/status`, {
       method: 'PATCH',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ status }),
@@ -75,8 +103,20 @@ export const apiClient = {
   getReconciliationItems() {
     return request<ReconciliationItem[]>('/api/v1/reconciliation')
   },
+  runReconciliation(provider: string) {
+    return privilegedRequest<{ runId: string; processed: number; matched: number; exceptions: number; reasonCodes: Record<string, number> }>(
+      '/api/v1/reconciliation/runs',
+      { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ provider }) },
+    )
+  },
+  evaluateFraudRules(transactionId: string) {
+    return privilegedRequest<{ score: number; triggered: string[] }>(
+      '/api/v1/fraud/rules/evaluate',
+      { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ transactionId }) },
+    )
+  },
   resolveReconciliation(id: string, status: ReconciliationStatus) {
-    return request<ReconciliationItem>(`/api/v1/reconciliation/${id}/status`, {
+    return privilegedRequest<ReconciliationItem>(`/api/v1/reconciliation/${id}/status`, {
       method: 'PATCH',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ status }),
@@ -98,7 +138,7 @@ export const apiClient = {
     return request<OperationsAlert[]>('/api/v1/alerts')
   },
   updateAlert(id: string, status: AlertStatus) {
-    return request<OperationsAlert>(`/api/v1/alerts/${id}/status`, {
+    return privilegedRequest<OperationsAlert>(`/api/v1/alerts/${id}/status`, {
       method: 'PATCH',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ status }),
@@ -114,7 +154,7 @@ export const apiClient = {
     return request<Record<string, unknown>>('/api/v1/settings/workspace')
   },
   updateSettings(value: Record<string, unknown>) {
-    return request<Record<string, unknown>>('/api/v1/settings/workspace', {
+    return privilegedRequest<Record<string, unknown>>('/api/v1/settings/workspace', {
       method: 'PATCH',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(value),

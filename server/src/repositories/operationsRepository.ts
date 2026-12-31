@@ -2,40 +2,20 @@ import { dataSource } from '../config/dataSource.js'
 import { TransactionEntity } from '../entities/TransactionEntity.js'
 import { FraudCaseEntity } from '../entities/FraudCaseEntity.js'
 import { ReconciliationEntity } from '../entities/ReconciliationEntity.js'
-import { AuditEntity } from '../entities/AuditEntity.js'
 import { SettlementEntity } from '../entities/SettlementEntity.js'
-import { ProviderHealthEntity } from '../entities/ProviderHealthEntity.js'
-import { OperationsAlertEntity } from '../entities/OperationsAlertEntity.js'
-import { ReportEntity } from '../entities/ReportEntity.js'
-import { CustomerEntity } from '../entities/CustomerEntity.js'
-import { SettingsEntity } from '../entities/SettingsEntity.js'
+import * as transactionRepository from './transactionRepository.js'
+import * as fraudRepository from './fraudRepository.js'
+import * as reconciliationRepository from './reconciliationRepository.js'
+import * as financeRepository from './financeRepository.js'
+import * as adminRepository from './adminRepository.js'
 
 export const operationsRepository = {
-  async transactions(page: number, limit: number, status?: string) {
-    const query = dataSource.getRepository(TransactionEntity).createQueryBuilder('transaction')
-    if (status && status !== 'ALL') query.andWhere('transaction.status = :status', { status })
-    const [items, total] = await query.orderBy('transaction.createdAt', 'DESC').skip((page - 1) * limit).take(limit).getManyAndCount()
-    return { items, page, limit, total, totalPages: Math.ceil(total / limit) }
-  },
-  fraudCases() { return dataSource.getRepository(FraudCaseEntity).find({ order: { riskScore: 'DESC' } }) },
-  async updateFraudCase(id: string, status: string) {
-    const repo = dataSource.getRepository(FraudCaseEntity)
-    const item = await repo.findOneBy({ id })
-    if (!item) return null
-    item.status = status
-    await repo.save(item)
-    return item
-  },
-  reconciliation() { return dataSource.getRepository(ReconciliationEntity).find() },
-  async updateReconciliation(id: string, status: string) {
-    const repo = dataSource.getRepository(ReconciliationEntity)
-    const item = await repo.findOneBy({ id })
-    if (!item) return null
-    item.status = status
-    await repo.save(item)
-    return item
-  },
-  audit() { return dataSource.getRepository(AuditEntity).find({ order: { timestamp: 'DESC' } }) },
+  transactions: transactionRepository.transactions,
+  fraudCases: fraudRepository.fraudCases,
+  updateFraudCase: fraudRepository.updateFraudCase,
+  reconciliation: reconciliationRepository.reconciliation,
+  updateReconciliation: reconciliationRepository.updateReconciliation,
+  audit: adminRepository.audit,
   async summary() {
     const transactionRepo = dataSource.getRepository(TransactionEntity)
     const volume = await transactionRepo.count()
@@ -56,25 +36,12 @@ export const operationsRepository = {
       ],
     }
   },
-  settlements() { return dataSource.getRepository(SettlementEntity).find({ order: { expectedDate: 'DESC' } }) },
-  providers() { return dataSource.getRepository(ProviderHealthEntity).find() },
-  alerts() { return dataSource.getRepository(OperationsAlertEntity).find({ order: { createdAt: 'DESC' } }) },
-  async updateAlert(id: string, status: string) {
-    const repo = dataSource.getRepository(OperationsAlertEntity)
-    const item = await repo.findOneBy({ id })
-    if (!item) return null
-    item.status = status
-    await repo.save(item)
-    return item
-  },
-  reports() { return dataSource.getRepository(ReportEntity).find({ order: { generatedAt: 'DESC' } }) },
-  customer(id: string) { return dataSource.getRepository(CustomerEntity).findOneBy({ id }) },
-  settings() { return dataSource.getRepository(SettingsEntity).findOneBy({ key: 'workspace' }) },
-  async updateSettings(value: Record<string, unknown>) {
-    const repo = dataSource.getRepository(SettingsEntity)
-    const item = await repo.findOneBy({ key: 'workspace' })
-    const next = { ...(item?.value ?? {}), ...value }
-    await repo.save({ key: 'workspace', value: next } as SettingsEntity)
-    return next
-  },
+  settlements: financeRepository.settlements,
+  providers: financeRepository.providers,
+  alerts: financeRepository.alerts,
+  updateAlert: financeRepository.updateAlert,
+  reports: financeRepository.reports,
+  customer: financeRepository.customer,
+  settings: financeRepository.settings,
+  updateSettings: financeRepository.updateSettings,
 }

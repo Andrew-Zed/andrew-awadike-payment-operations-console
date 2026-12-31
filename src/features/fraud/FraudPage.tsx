@@ -12,10 +12,20 @@ export function FraudPage() {
   const [selectedId, setSelectedId] = useState('FC-1042')
   const selected = data.find((item) => item.id === selectedId) ?? data[0]
   const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: FraudCaseStatus }) => apiClient.updateFraudCase(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fraud'] }) })
+  const [ruleResult, setRuleResult] = useState<{ score: number; triggered: string[] } | null>(null)
+  const [evaluating, setEvaluating] = useState(false)
 
   return (
     <div className="page">
-      <div className="page-heading"><div><p>RISK OPERATIONS</p><h1>Fraud investigation</h1><span>Prioritize alerts, inspect signals, and document decisions.</span></div><button className="secondary-button"><FileWarning size={16}/> Create investigation</button></div>
+      <div className="page-heading"><div><p>RISK OPERATIONS</p><h1>Fraud investigation</h1><span>Prioritize alerts, inspect signals, and document decisions.</span></div><button className="secondary-button" disabled={evaluating || !selected} onClick={async () => {
+        if (!selected) return
+        setEvaluating(true)
+        try {
+          setRuleResult(await apiClient.evaluateFraudRules(selected.transactionId))
+        } finally {
+          setEvaluating(false)
+        }
+      }}><FileWarning size={16}/> {evaluating ? 'Evaluating...' : 'Evaluate rules'}</button></div>
       {isLoading ? <div className="loading-state">Loading fraud queue...</div> : (
         <div className="investigation-layout">
           <section className="panel case-list">
@@ -26,6 +36,7 @@ export function FraudPage() {
             <div className="detail-header"><div><span className={`severity ${selected.severity.toLowerCase()}`}>{selected.severity}</span><h2>{selected.id}</h2><p>{selected.reason}</p></div><span className="case-status">{selected.status}</span></div>
             <div className="detail-metrics"><div><span>Transaction</span><strong>{selected.transactionId}</strong></div><div><span>Amount</span><strong>{formatNgn(selected.amount)}</strong></div><div><span>Risk score</span><strong>{selected.riskScore}/100</strong></div><div><span>Assignee</span><strong>{selected.assignee}</strong></div></div>
             <div className="signal-block"><h3>Risk signals</h3><div>{selected.signals.map((signal) => <span key={signal}><ShieldAlert size={14}/>{signal}</span>)}</div></div>
+            {ruleResult && <div className="signal-block"><h3>Rule evaluation</h3><p>Composite score: <strong>{ruleResult.score}/100</strong>. Triggered rules: {ruleResult.triggered.join(', ') || 'None'}.</p></div>}
             <div className="decision-block"><h3>Decision</h3><p>Record an investigation decision. This action updates the case status and audit trail.</p><div><button type="button" onClick={() => mutation.mutate({ id: selected.id, status: 'CLEARED' })}><CheckCircle size={16}/> Clear case</button><button type="button" className="danger" onClick={() => mutation.mutate({ id: selected.id, status: 'ESCALATED' })}><ShieldAlert size={16}/> Escalate</button></div></div>
           </section>}
         </div>
