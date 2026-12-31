@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download, FileBarChart, Plus, RefreshCw } from 'lucide-react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 
 export function ReportsPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ['reports'], queryFn: mockApi.getReports })
+  const { data = [], isLoading } = useQuery({ queryKey: ['reports'], queryFn: apiClient.getReports })
   return (
     <div className="page">
       <div className="page-heading"><div><p>ANALYTICS & COMPLIANCE</p><h1>Reports</h1><span>Generate finance, risk, operations, and compliance exports.</span></div><button className="secondary-button"><Plus size={16}/> Generate report</button></div>

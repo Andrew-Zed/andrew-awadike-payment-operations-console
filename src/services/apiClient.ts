@@ -1,10 +1,34 @@
-import type { FraudCase, FraudCaseStatus, ReconciliationItem, ReconciliationStatus, Transaction } from '../types/domain'
+import type {
+  AlertStatus,
+  DashboardSummary,
+  FraudCase,
+  FraudCaseStatus,
+  OperationsAlert,
+  ProviderHealth,
+  ReconciliationItem,
+  ReconciliationStatus,
+  Report,
+  Settlement,
+  Transaction,
+} from '../types/domain'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:4000'
 
 type LoginResponse = {
   token: string
   user: { sub: string; name: string; role: 'VIEWER' | 'FRAUD_ANALYST' | 'FINANCE_OPERATOR' | 'ADMIN' }
+}
+
+export type Customer = {
+  id: string
+  name: string
+  email: string
+  phone: string
+  status: string
+  lifetimeVolume: number
+  transactionCount: number
+  riskScore: number
+  tags: string[]
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -57,5 +81,38 @@ export const apiClient = {
   },
   getAuditEntries() {
     return request<Array<{ id: string; actor: string; action: string; resource: string; timestamp: string; ipAddress: string; status: 'SUCCESS' | 'DENIED' }>>('/api/v1/audit')
+  },
+  getSummary() {
+    return request<DashboardSummary>('/api/v1/summary')
+  },
+  getSettlements() {
+    return request<Settlement[]>('/api/v1/settlements')
+  },
+  getProviders() {
+    return request<ProviderHealth[]>('/api/v1/providers')
+  },
+  getAlerts() {
+    return request<OperationsAlert[]>('/api/v1/alerts')
+  },
+  updateAlert(id: string, status: AlertStatus) {
+    return request<OperationsAlert>(`/api/v1/alerts/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+  getReports() {
+    return request<Report[]>('/api/v1/reports')
+  },
+  getCustomer(id: string) {
+    return request<Customer>(`/api/v1/customers/${id}`)
+  },
+  getSettings() {
+    return request<Record<string, unknown>>('/api/v1/settings/workspace')
+  },
+  updateSettings(value: Record<string, unknown>) {
+    return request<Record<string, unknown>>('/api/v1/settings/workspace', {
+      method: 'PATCH',
+      body: JSON.stringify(value),
+    })
   },
 }

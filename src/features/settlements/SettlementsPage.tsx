@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, CheckCircle, CircleAlert, Download, RefreshCw } from 'lucide-react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 
 const ngn = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 
 export function SettlementsPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ['settlements'], queryFn: mockApi.getSettlements })
+  const { data = [], isLoading } = useQuery({ queryKey: ['settlements'], queryFn: apiClient.getSettlements })
   const settled = data.filter((item) => item.status === 'SETTLED')
   return (
     <div className="page">

@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDownRight, ArrowUpRight, CircleAlert, CircleCheck, Clock3, WalletCards } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 
 const formatNgn = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
 
 export function OverviewPage() {
-  const { data, isLoading } = useQuery({ queryKey: ['summary'], queryFn: mockApi.getSummary })
+  const { data, isLoading } = useQuery({ queryKey: ['summary'], queryFn: apiClient.getSummary })
   if (isLoading || !data) return <div className="loading-state">Loading operations telemetry...</div>
 
   const cards = [

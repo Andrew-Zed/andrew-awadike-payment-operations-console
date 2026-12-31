@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Gauge, RadioTower, RotateCw } from 'lucide-react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 
 export function ProvidersPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: ['providers'], queryFn: mockApi.getProviders })
+  const { data = [], isLoading } = useQuery({ queryKey: ['providers'], queryFn: apiClient.getProviders })
   return (
     <div className="page">
       <div className="page-heading"><div><p>INTEGRATION OPERATIONS</p><h1>Provider health</h1><span>Monitor API availability, latency, success rate, and webhook delivery.</span></div><button className="secondary-button"><RotateCw size={16}/> Refresh checks</button></div>

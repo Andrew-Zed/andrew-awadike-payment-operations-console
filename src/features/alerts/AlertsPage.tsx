@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRing, CheckCircle, CircleAlert, Filter } from 'lucide-react'
-import { mockApi } from '../../services/mockApi'
+import { apiClient } from '../../services/apiClient'
 import type { AlertStatus } from '../../types/domain'
 
 export function AlertsPage() {
   const queryClient = useQueryClient()
-  const { data = [], isLoading } = useQuery({ queryKey: ['alerts'], queryFn: mockApi.getAlerts })
-  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: AlertStatus }) => mockApi.updateAlert(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }) })
+  const { data = [], isLoading } = useQuery({ queryKey: ['alerts'], queryFn: apiClient.getAlerts })
+  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: AlertStatus }) => apiClient.updateAlert(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }) })
   return (
     <div className="page">
       <div className="page-heading"><div><p>OPERATIONS CONTROL</p><h1>Alerts & incidents</h1><span>Prioritize operational alerts across providers, reconciliation, and settlement systems.</span></div><button className="secondary-button"><BellRing size={16}/> Create alert</button></div>
