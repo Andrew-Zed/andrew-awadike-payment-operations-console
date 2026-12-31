@@ -1,16 +1,22 @@
 import type {
   DashboardSummary,
+  AlertStatus,
+  AuditEntry,
   FraudCase,
   FraudCaseStatus,
   ReconciliationItem,
   ReconciliationStatus,
+  OperationsAlert,
+  ProviderHealth,
+  Report,
+  Settlement,
   Transaction,
 } from '../types/domain'
 
 const wait = (ms = 420) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const customers = ['Adebayo Johnson', 'Ngozi Eze', 'Tunde Bakare', 'Fatima Bello', 'Chidi Okafor', 'Ada Nwosu', 'Yusuf Abdullahi', 'Grace Daniels']
-const providers = ['Paystack', 'Flutterwave', 'Interswitch', 'Providus', 'Wema']
+const providerNames = ['Paystack', 'Flutterwave', 'Interswitch', 'Providus', 'Wema']
 const channels = ['CARD', 'BANK_TRANSFER', 'USSD', 'WALLET'] as const
 const statuses = ['SUCCESS', 'SUCCESS', 'SUCCESS', 'SUCCESS', 'FAILED', 'PENDING', 'REVERSED'] as const
 
@@ -23,7 +29,7 @@ const transactions: Transaction[] = Array.from({ length: 36 }, (_, index) => {
     amount: [12500, 45000, 8750, 250000, 3200, 98000, 56000][index % 7],
     currency: 'NGN',
     channel: channels[index % channels.length],
-    provider: providers[index % providers.length],
+    provider: providerNames[index % providerNames.length],
     status,
     createdAt: new Date(Date.now() - index * 11 * 60_000).toISOString(),
     riskScore: [12, 28, 46, 74, 91, 63, 22][index % 7],
@@ -68,6 +74,44 @@ const summary: DashboardSummary = {
   ],
 }
 
+const settlements: Settlement[] = [
+  { id: 'ST-5101', batchReference: 'SET-20261231-01', provider: 'Paystack', amount: 42850000, currency: 'NGN', status: 'SETTLED', expectedDate: '2026-12-31', transactions: 1248 },
+  { id: 'ST-5102', batchReference: 'SET-20261231-02', provider: 'Flutterwave', amount: 31740000, currency: 'NGN', status: 'PROCESSING', expectedDate: '2026-12-31', transactions: 982 },
+  { id: 'ST-5103', batchReference: 'SET-20261231-03', provider: 'Interswitch', amount: 18925000, currency: 'NGN', status: 'PENDING', expectedDate: '2027-01-02', transactions: 713 },
+  { id: 'ST-5104', batchReference: 'SET-20261230-04', provider: 'Providus', amount: 8240000, currency: 'NGN', status: 'FAILED', expectedDate: '2026-12-30', transactions: 294 },
+  { id: 'ST-5105', batchReference: 'SET-20261230-05', provider: 'Wema', amount: 12380000, currency: 'NGN', status: 'SETTLED', expectedDate: '2026-12-30', transactions: 411 },
+]
+
+const providerHealth: ProviderHealth[] = [
+  { name: 'Paystack', status: 'HEALTHY', uptime: 99.99, latency: 142, successRate: 99.8, lastCheck: 'Just now', webhookHealth: 'HEALTHY' },
+  { name: 'Flutterwave', status: 'HEALTHY', uptime: 99.96, latency: 188, successRate: 99.5, lastCheck: '18 sec ago', webhookHealth: 'HEALTHY' },
+  { name: 'Interswitch', status: 'DEGRADED', uptime: 98.72, latency: 684, successRate: 97.9, lastCheck: '42 sec ago', webhookHealth: 'DELAYED' },
+  { name: 'Providus', status: 'OUTAGE', uptime: 94.31, latency: 0, successRate: 91.2, lastCheck: '1 min ago', webhookHealth: 'FAILED' },
+  { name: 'Wema', status: 'HEALTHY', uptime: 99.91, latency: 221, successRate: 99.3, lastCheck: '24 sec ago', webhookHealth: 'HEALTHY' },
+]
+
+const alerts: OperationsAlert[] = [
+  { id: 'AL-2281', severity: 'CRITICAL', status: 'OPEN', title: 'Providus API outage', source: 'Provider health', createdAt: new Date(Date.now() - 8 * 60_000).toISOString(), assignee: 'On-call', description: 'Authentication endpoint returning HTTP 503 for 7 consecutive checks.' },
+  { id: 'AL-2280', severity: 'HIGH', status: 'ACKNOWLEDGED', title: 'Reconciliation exception spike', source: 'Reconciliation engine', createdAt: new Date(Date.now() - 22 * 60_000).toISOString(), assignee: 'Musa Bello', description: 'Missing provider records increased 42% above the 24-hour baseline.' },
+  { id: 'AL-2278', severity: 'MEDIUM', status: 'OPEN', title: 'Webhook delivery delay', source: 'Interswitch', createdAt: new Date(Date.now() - 51 * 60_000).toISOString(), assignee: 'Unassigned', description: 'Webhook queue latency exceeded the 2-minute SLA.' },
+  { id: 'AL-2274', severity: 'LOW', status: 'RESOLVED', title: 'Settlement retry completed', source: 'Settlement engine', createdAt: new Date(Date.now() - 113 * 60_000).toISOString(), assignee: 'Olivia Hart', description: 'Failed settlement batch retried successfully.' },
+]
+
+const auditEntries: AuditEntry[] = [
+  { id: 'AU-9011', actor: 'Andrew Awadike', action: 'Escalated fraud case', resource: 'FC-1042', timestamp: new Date(Date.now() - 5 * 60_000).toISOString(), ipAddress: '102.89.44.12', status: 'SUCCESS' },
+  { id: 'AU-9010', actor: 'Musa Bello', action: 'Resolved reconciliation exception', resource: 'REC-9007', timestamp: new Date(Date.now() - 18 * 60_000).toISOString(), ipAddress: '102.89.44.33', status: 'SUCCESS' },
+  { id: 'AU-9009', actor: 'Olivia Hart', action: 'Cleared fraud case', resource: 'FC-1032', timestamp: new Date(Date.now() - 44 * 60_000).toISOString(), ipAddress: '102.89.44.18', status: 'SUCCESS' },
+  { id: 'AU-9008', actor: 'System', action: 'Blocked payout', resource: 'ST-5104', timestamp: new Date(Date.now() - 67 * 60_000).toISOString(), ipAddress: '10.0.2.14', status: 'DENIED' },
+  { id: 'AU-9007', actor: 'Andrew Awadike', action: 'Updated provider threshold', resource: 'Providus', timestamp: new Date(Date.now() - 92 * 60_000).toISOString(), ipAddress: '102.89.44.12', status: 'SUCCESS' },
+]
+
+const reports: Report[] = [
+  { id: 'RP-301', name: 'Daily transaction settlement', type: 'FINANCE', period: '31 Dec 2026', generatedAt: '2026-12-31T23:05:00Z', status: 'READY' },
+  { id: 'RP-302', name: 'Fraud investigation summary', type: 'RISK', period: 'Dec 2026', generatedAt: '2026-12-31T22:45:00Z', status: 'READY' },
+  { id: 'RP-303', name: 'Provider performance review', type: 'OPERATIONS', period: 'Q4 2026', generatedAt: '2026-12-31T21:30:00Z', status: 'GENERATING' },
+  { id: 'RP-304', name: 'AML suspicious activity export', type: 'COMPLIANCE', period: 'Dec 2026', generatedAt: '2026-12-31T20:10:00Z', status: 'READY' },
+]
+
 export const mockApi = {
   async getSummary() {
     await wait()
@@ -96,5 +140,31 @@ export const mockApi = {
     const item = reconciliationItems.find((entry) => entry.id === id)
     if (item) item.status = status
     return item
+  },
+  async getSettlements() {
+    await wait()
+    return [...settlements]
+  },
+  async getProviders() {
+    await wait()
+    return [...providerHealth]
+  },
+  async getAlerts() {
+    await wait()
+    return [...alerts]
+  },
+  async updateAlert(id: string, status: AlertStatus) {
+    await wait(280)
+    const item = alerts.find((entry) => entry.id === id)
+    if (item) item.status = status
+    return item
+  },
+  async getAuditEntries() {
+    await wait()
+    return [...auditEntries]
+  },
+  async getReports() {
+    await wait()
+    return [...reports]
   },
 }
