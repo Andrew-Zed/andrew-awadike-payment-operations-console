@@ -43,7 +43,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => ({ error: 'REQUEST_FAILED' }))
-    throw new Error(body.error ?? `HTTP_${response.status}`)
+    const error = body.error
+    throw new Error(typeof error === 'string' ? error : error?.message ?? `HTTP_${response.status}`)
   }
   return response.json() as Promise<T>
 }
@@ -67,6 +68,7 @@ export const apiClient = {
   updateFraudCase(id: string, status: FraudCaseStatus) {
     return request<FraudCase>(`/api/v1/fraud-cases/${id}/status`, {
       method: 'PATCH',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ status }),
     })
   },
@@ -76,6 +78,7 @@ export const apiClient = {
   resolveReconciliation(id: string, status: ReconciliationStatus) {
     return request<ReconciliationItem>(`/api/v1/reconciliation/${id}/status`, {
       method: 'PATCH',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ status }),
     })
   },
@@ -97,6 +100,7 @@ export const apiClient = {
   updateAlert(id: string, status: AlertStatus) {
     return request<OperationsAlert>(`/api/v1/alerts/${id}/status`, {
       method: 'PATCH',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ status }),
     })
   },
@@ -112,6 +116,7 @@ export const apiClient = {
   updateSettings(value: Record<string, unknown>) {
     return request<Record<string, unknown>>('/api/v1/settings/workspace', {
       method: 'PATCH',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify(value),
     })
   },
