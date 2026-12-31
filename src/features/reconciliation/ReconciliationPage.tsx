@@ -1,0 +1,26 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CheckCircle, CircleAlert, RefreshCw } from 'lucide-react'
+import { mockApi } from '../../services/mockApi'
+import type { ReconciliationStatus } from '../../types/domain'
+
+const formatNgn = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value)
+
+export function ReconciliationPage() {
+  const queryClient = useQueryClient()
+  const { data = [], isLoading } = useQuery({ queryKey: ['reconciliation'], queryFn: mockApi.getReconciliationItems })
+  const mutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: ReconciliationStatus }) => mockApi.resolveReconciliation(id, status), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reconciliation'] }) })
+  const exceptions = data.filter((item) => item.status !== 'MATCHED')
+
+  return (
+    <div className="page">
+      <div className="page-heading"><div><p>FINANCE OPERATIONS</p><h1>Transaction reconciliation</h1><span>Match internal records against provider settlement files.</span></div><button className="secondary-button"><RefreshCw size={16}/> Run reconciliation</button></div>
+      <div className="recon-summary"><div><span>Run status</span><strong><i/> Completed 6 minutes ago</strong></div><div><span>Records processed</span><strong>18,492</strong></div><div><span>Exceptions</span><strong>{exceptions.length}</strong></div><div><span>Match rate</span><strong>99.74%</strong></div></div>
+      <section className="panel table-panel">
+        <div className="panel-heading recon-heading"><div><h2>Exception queue</h2><span>Provider and internal records requiring resolution</span></div></div>
+        {isLoading ? <div className="loading-state">Loading reconciliation data...</div> : <div className="table-scroll"><table><thead><tr><th>Provider / reference</th><th>Internal reference</th><th>Provider amount</th><th>Internal amount</th><th>Difference</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          {data.map((item) => <tr key={item.id}><td><strong>{item.provider}</strong><small>{item.providerReference}</small></td><td><strong>{item.internalReference}</strong><small>{item.date}</small></td><td>{formatNgn(item.providerAmount)}</td><td>{formatNgn(item.internalAmount)}</td><td className={item.difference === 0 ? '' : 'difference'}>{item.difference === 0 ? '—' : formatNgn(Math.abs(item.difference))}</td><td><span className={`status recon-${item.status.toLowerCase()}`}>{item.status.replace('_', ' ')}</span></td><td>{item.status === 'MATCHED' ? <span className="matched"><CheckCircle size={15}/> Matched</span> : <button className="resolve-button" onClick={() => mutation.mutate({ id: item.id, status: 'MATCHED' })}><CircleAlert size={14}/> Resolve</button>}</td></tr>)}
+        </tbody></table></div>}
+      </section>
+    </div>
+  )
+}
