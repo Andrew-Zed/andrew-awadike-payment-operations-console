@@ -4,9 +4,11 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from './App'
+import type { Transaction } from './types/domain'
 
-function renderApp(route = '/') {
+function renderApp(route = '/', transactions?: Transaction[]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (transactions) queryClient.setQueryData(['transactions'], transactions)
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[route]}>
@@ -32,10 +34,13 @@ describe('payment operations console', () => {
 
   it('filters transactions by status', async () => {
     const user = userEvent.setup()
-    renderApp('/transactions')
-    await screen.findByText('PAY-829104', {}, { timeout: 3000 })
+    const transactions: Transaction[] = [
+      { id: 'TX-1', reference: 'PAY-001', customer: 'Ada Nwosu', amount: 12500, currency: 'NGN', channel: 'CARD', provider: 'Paystack', status: 'SUCCESS', createdAt: '2026-12-31T10:00:00Z', riskScore: 12 },
+      { id: 'TX-2', reference: 'PAY-002', customer: 'Chidi Okafor', amount: 45000, currency: 'NGN', channel: 'BANK_TRANSFER', provider: 'Flutterwave', status: 'FAILED', createdAt: '2026-12-31T10:01:00Z', riskScore: 91 },
+    ]
+    renderApp('/transactions', transactions)
     await user.selectOptions(screen.getByRole('combobox', { name: 'Filter transaction status' }), 'FAILED')
-    expect(screen.getByText('PAY-829108')).toBeInTheDocument()
-    expect(screen.queryByText('PAY-829104')).not.toBeInTheDocument()
+    expect(screen.getByText('PAY-002')).toBeInTheDocument()
+    expect(screen.queryByText('PAY-001')).not.toBeInTheDocument()
   })
 })
