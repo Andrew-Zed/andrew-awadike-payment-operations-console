@@ -1,7 +1,9 @@
 import { Activity, Bell, BellRing, CalendarClock, ChevronDown, CircleHelp, FileBarChart, FileLock, LayoutDashboard, Search, Settings, ShieldAlert, SlidersHorizontal, UserRound, WalletCards } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { hasRole } from '../auth/authContext'
+import { CommandPalette } from './CommandPalette'
 
 const navigation = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, roles: ['VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'] },
@@ -19,6 +21,28 @@ const navigation = [
 
 export function AppShell() {
   const { user } = useAuth()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [liveEvent, setLiveEvent] = useState('LIVE')
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  useEffect(() => {
+    const token = localStorage.getItem('payops_token')
+    if (!token || typeof EventSource === 'undefined') return
+    const source = new EventSource(`http://127.0.0.1:4000/api/v1/events?access_token=${encodeURIComponent(token)}`)
+    source.onmessage = (event) => {
+      const data = JSON.parse(event.data) as { type?: string }
+      setLiveEvent(data.type ?? 'LIVE')
+    }
+    return () => source.close()
+  }, [])
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -41,14 +65,16 @@ export function AppShell() {
       </aside>
       <div className="workspace">
         <header className="topbar">
-          <div className="global-search"><Search size={17} /><input aria-label="Global search" placeholder="Search transaction, customer, reference..." /></div>
+          <div className="global-search"><Search size={17} /><input aria-label="Global search" placeholder="Search transaction, customer, reference..." onFocus={() => setPaletteOpen(true)} /></div>
           <div className="topbar-actions">
+            <span className="live-event">{liveEvent}</span>
             <button type="button" aria-label="Notifications"><Bell size={19} /><i /></button>
             <div className="operator"><span>AA</span><div><strong>Andrew Awadike</strong><small>Operations Admin</small></div><ChevronDown size={15} /></div>
           </div>
         </header>
         <main><Outlet /></main>
       </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   )
 }

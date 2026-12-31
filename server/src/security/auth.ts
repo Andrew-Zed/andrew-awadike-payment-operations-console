@@ -73,9 +73,11 @@ export function requireStepUp(req: Request, _res: Response, next: NextFunction) 
 
 export function authenticate(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization
-  if (!header?.startsWith('Bearer ')) return next(new AppError(401, 'AUTH_REQUIRED', 'Bearer authentication is required'))
+  const queryToken = typeof req.query.access_token === 'string' ? req.query.access_token : undefined
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken
+  if (!token) return next(new AppError(401, 'AUTH_REQUIRED', 'Bearer authentication is required'))
   try {
-    const payload = jwt.verify(header.slice(7), jwtSecret) as AuthUser
+    const payload = jwt.verify(token, jwtSecret) as AuthUser
     if (isRevoked(payload)) return next(new AppError(401, 'TOKEN_REVOKED', 'Access token has been revoked'))
     req.auth = payload
     next()
