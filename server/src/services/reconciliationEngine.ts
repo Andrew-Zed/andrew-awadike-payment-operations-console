@@ -12,6 +12,18 @@ export type ReconciliationRunResult = {
   reasonCodes: Record<string, number>
 }
 
+export function matchReconciliationItem(
+  item: ReconciliationEntity,
+  rules: ReconciliationRuleEntity[],
+): { status: string; difference: number; reasonCode?: string } {
+  const exact = rules.find((rule) => rule.matchMode === 'EXACT' && item.providerAmount === item.internalAmount)
+  const fuzzy = rules.find((rule) => rule.matchMode === 'FUZZY' && Math.abs(item.providerAmount - item.internalAmount) <= Number(rule.amountTolerance))
+  if (exact || fuzzy) return { status: 'MATCHED', difference: 0 }
+  if (item.internalAmount === 0) return { status: 'MISSING_INTERNAL', difference: item.providerAmount, reasonCode: 'MISSING_INTERNAL' }
+  if (item.providerAmount === 0) return { status: 'MISSING_PROVIDER', difference: -item.internalAmount, reasonCode: 'MISSING_PROVIDER' }
+  return { status: 'MISMATCH', difference: item.providerAmount - item.internalAmount, reasonCode: 'AMOUNT_MISMATCH' }
+}
+
 export async function runReconciliation(provider: string, correlationId: string): Promise<ReconciliationRunResult> {
   const runId = `RR-${randomUUID().slice(0, 8).toUpperCase()}`
   const runRepo = dataSource.getRepository(ReconciliationRunEntity)
@@ -24,16 +36,13 @@ export async function runReconciliation(provider: string, correlationId: string)
   let matched = 0
   const reasonCodes: Record<string, number> = {}
   for (const item of items) {
-    const exact = rules.find((rule) => rule.matchMode === 'EXACT' && item.providerAmount === item.internalAmount)
-    const fuzzy = rules.find((rule) => rule.matchMode === 'FUZZY' && Math.abs(item.providerAmount - item.internalAmount) <= Number(rule.amountTolerance))
-    if (exact || fuzzy) {
-      item.status = 'MATCHED'
-      item.difference = 0
+    const match = matchReconciliationItem(item, rules)
+    item.status = match.status
+    item.difference = match.difference
+    if (match.status === 'MATCHED') {
       matched += 1
     } else {
-      item.status = item.internalAmount === 0 ? 'MISSING_INTERNAL' : item.providerAmount === 0 ? 'MISSING_PROVIDER' : 'MISMATCH'
-      const code = item.status === 'MISSING_INTERNAL' ? 'MISSING_INTERNAL' : item.status === 'MISSING_PROVIDER' ? 'MISSING_PROVIDER' : 'AMOUNT_MISMATCH'
-      reasonCodes[code] = (reasonCodes[code] ?? 0) + 1
+      reasonCodes[match.reasonCode ?? 'UNKNOWN'] = (reasonCodes[match.reasonCode ?? 'UNKNOWN'] ?? 0) + 1
     }
   }
   await itemRepo.save(items)

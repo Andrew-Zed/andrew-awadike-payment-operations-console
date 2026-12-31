@@ -37,11 +37,13 @@ export function login(email: string, password: string) {
 }
 
 export function issueToken(user: AuthUser) {
-  return jwt.sign(user, jwtSecret, { expiresIn: '8h', jwtid: randomUUID() })
+  const { iat: _iat, exp: _exp, jti: _jti, ...clean } = user as AuthUser & { iat?: number; exp?: number }
+  return jwt.sign(clean, jwtSecret, { expiresIn: '8h', jwtid: randomUUID() })
 }
 
 export function issueStepUpToken(user: AuthUser) {
-  return jwt.sign({ ...user, purpose: 'step_up' }, jwtSecret, { expiresIn: '10m', jwtid: randomUUID() })
+  const { iat: _iat, exp: _exp, jti: _jti, ...clean } = user as AuthUser & { iat?: number; exp?: number }
+  return jwt.sign({ ...clean, purpose: 'step_up' }, jwtSecret, { expiresIn: '10m', jwtid: randomUUID() })
 }
 
 export function revokeToken(token: string) {
@@ -53,7 +55,7 @@ export function revokeToken(token: string) {
   }
 }
 
-export function isRevoked(payload: AuthUser) {
+export function isRevoked(payload: { jti?: string }) {
   return Boolean(payload.jti && revokedJtis.has(payload.jti))
 }
 

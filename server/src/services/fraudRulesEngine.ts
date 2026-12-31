@@ -12,14 +12,12 @@ export async function evaluateFraudRules(transactionId: string): Promise<{ score
   let score = 0
   const triggered: string[] = []
   for (const rule of rules) {
-    const amountExceeded = rule.type === 'AMOUNT' && transaction.amount >= rule.threshold
-    const riskExceeded = rule.type === 'RISK_SCORE' && transaction.riskScore >= rule.threshold
-    const velocityExceeded = rule.type === 'VELOCITY' && transaction.riskScore >= rule.threshold
-    const matched = amountExceeded || riskExceeded || velocityExceeded
+    const matched = evaluateRule(rule, transaction)
     if (matched) {
       score += rule.score
       triggered.push(rule.id)
     }
+
     await executions.save(executions.create({
       id: `FRE-${randomUUID().slice(0, 8).toUpperCase()}`,
       transactionId,
@@ -32,4 +30,11 @@ export async function evaluateFraudRules(transactionId: string): Promise<{ score
     }))
   }
   return { score: Math.min(100, score), triggered }
+}
+
+export function evaluateRule(rule: FraudRuleEntity, transaction: TransactionEntity): boolean {
+  if (rule.type === 'AMOUNT') return transaction.amount >= rule.threshold
+  if (rule.type === 'RISK_SCORE') return transaction.riskScore >= rule.threshold
+  if (rule.type === 'VELOCITY') return transaction.riskScore >= rule.threshold
+  return false
 }
