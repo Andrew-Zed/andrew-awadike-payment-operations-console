@@ -15,6 +15,7 @@ const demoUsers = [
   { email: 'finance@payops.local', password: 'PayOps123!', name: 'Olivia Hart', role: 'FINANCE_OPERATOR' as Role },
 ]
 const revokedJtis = new Set<string>()
+const refreshJtis = new Set<string>()
 const failedAttempts = new Map<string, number>()
 const lockouts = new Map<string, number>()
 
@@ -41,6 +42,14 @@ export function issueToken(user: AuthUser) {
   return jwt.sign(clean, jwtSecret, { expiresIn: '8h', jwtid: randomUUID() })
 }
 
+export function issueRefreshToken(user: AuthUser) {
+  const { iat: _iat, exp: _exp, jti: _jti, ...clean } = user as AuthUser & { iat?: number; exp?: number }
+  const token = jwt.sign({ ...clean, purpose: 'refresh' }, jwtSecret, { expiresIn: '7d', jwtid: randomUUID() })
+  const payload = jwt.decode(token) as AuthUser
+  if (payload.jti) refreshJtis.add(payload.jti)
+  return token
+}
+
 export function issueStepUpToken(user: AuthUser) {
   const { iat: _iat, exp: _exp, jti: _jti, ...clean } = user as AuthUser & { iat?: number; exp?: number }
   return jwt.sign({ ...clean, purpose: 'step_up' }, jwtSecret, { expiresIn: '10m', jwtid: randomUUID() })
@@ -53,6 +62,27 @@ export function revokeToken(token: string) {
   } catch {
     return
   }
+}
+
+export function verifyRefreshToken(token: string) {
+  try {
+    const payload = jwt.verify(token, jwtSecret) as AuthUser & { purpose?: string }
+    if (payload.purpose !== 'refresh' || !payload.jti || !refreshJtis.has(payload.jti) || revokedJtis.has(payload.jti)) return null
+    return payload
+  } catch {
+    return null
+  }
+}
+
+export function rotateRefreshToken(token: string) {
+  const payload = verifyRefreshToken(token)
+  if (!payload) return null
+  if (payload.jti) {
+    refreshJtis.delete(payload.jti)
+    revokedJtis.add(payload.jti)
+  }
+  const user: AuthUser = { sub: payload.sub, name: payload.name, role: payload.role }
+  return { accessToken: issueToken(user), refreshToken: issueRefreshToken(user), user }
 }
 
 export function isRevoked(payload: { jti?: string }) {
@@ -75,8 +105,9 @@ export function requireStepUp(req: Request, _res: Response, next: NextFunction) 
 
 export function authenticate(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization
+  const cookieToken = req.cookies?.access_token as string | undefined
   const queryToken = typeof req.query.access_token === 'string' ? req.query.access_token : undefined
-  const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : cookieToken ?? queryToken
   if (!token) return next(new AppError(401, 'AUTH_REQUIRED', 'Bearer authentication is required'))
   try {
     const payload = jwt.verify(token, jwtSecret) as AuthUser

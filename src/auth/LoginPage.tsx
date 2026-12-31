@@ -12,11 +12,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const token = params.get('oidc_token')
-    const user = params.get('oidc_user')
-    if (token && user) {
-      localStorage.setItem('payops_token', token)
-      localStorage.setItem('payops_user', user)
+    if (params.get('oidc') === 'complete') {
       window.location.replace('/')
     }
   }, [])

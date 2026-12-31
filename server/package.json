@@ -20,6 +20,7 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "openid-client": "^6.8.2",
+    "otplib": "^13.2.0",
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "sql.js": "^1.13.0",

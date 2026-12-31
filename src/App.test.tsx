@@ -2,15 +2,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { apiClient } from './services/apiClient'
+
+beforeEach(() => {
+  vi.spyOn(apiClient, 'refresh').mockResolvedValue({
+    user: { sub: 'admin@payops.local', name: 'Andrew Awadike', role: 'ADMIN' },
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 import type { Transaction } from './types/domain'
 
 function renderApp(route = '/', transactions?: Transaction[], audit = false) {
-  localStorage.setItem('payops_token', 'test-token')
-  localStorage.setItem('payops_user', JSON.stringify({ sub: 'admin@payops.local', name: 'Andrew Awadike', role: 'ADMIN' }))
+  document.cookie = `payops_user=${encodeURIComponent(JSON.stringify({ sub: 'admin@payops.local', name: 'Andrew Awadike', role: 'ADMIN' }))}; path=/`
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   if (transactions) queryClient.setQueryData(['transactions'], transactions)
   if (audit) queryClient.setQueryData(['audit'], [{ id: 'AU-1', actor: 'Andrew Awadike', action: 'Escalated fraud case', resource: 'FC-1042', timestamp: '2026-12-31T10:00:00Z', ipAddress: '102.89.44.12', status: 'SUCCESS' }])

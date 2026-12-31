@@ -15,7 +15,7 @@ import type {
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:4000'
 
 type LoginResponse = {
-  token: string
+  token?: string
   user: { sub: string; name: string; role: 'VIEWER' | 'FRAUD_ANALYST' | 'FINANCE_OPERATOR' | 'ADMIN' }
 }
 
@@ -32,17 +32,21 @@ export type Customer = {
   recentTransactions?: Array<{ reference: string; createdAt: string; channel: string; provider: string; amount: number; status: string }>
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('payops_token')
+async function request<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.method && options.method !== 'GET' ? { 'x-csrf-token': document.cookie.split('; ').find((entry) => entry.startsWith('csrf_token='))?.split('=')[1] ?? '' } : {}),
       ...options.headers,
     },
   })
   if (!response.ok) {
+    if (response.status === 401 && retry && path !== '/auth/login' && path !== '/auth/refresh') {
+      await request<LoginResponse>('/auth/refresh', { method: 'POST' }, false)
+      return request<T>(path, options, false)
+    }
     const body = await response.json().catch(() => ({ error: 'REQUEST_FAILED' }))
     const error = body.error
     throw new Error(typeof error === 'string' ? error : error?.message ?? `HTTP_${response.status}`)

@@ -5,6 +5,18 @@ const port = 4100
 const baseUrl = `http://127.0.0.1:${port}`
 let server: ReturnType<typeof spawn>
 
+async function loginCookies(email: string, password: string) {
+  const response = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  const setCookies = response.headers.getSetCookie?.() ?? []
+  const cookie = setCookies.map((entry) => entry.split(';')[0]).join('; ')
+  const csrf = setCookies.find((entry) => entry.startsWith('csrf_token='))?.split(';')[0]?.split('=')[1] ?? ''
+  return { response, cookie, csrf }
+}
+
 beforeAll(async () => {
   server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'src/index.ts'], {
     cwd: process.cwd(),
@@ -30,13 +42,9 @@ afterAll(() => {
 
 describe('PayOps API integration', () => {
   it('logs in and returns a JWT', async () => {
-    const response = await fetch(`${baseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@payops.local', password: 'PayOps123!' }),
-    })
+    const { response } = await loginCookies('admin@payops.local', 'PayOps123!')
     expect(response.status).toBe(200)
-    expect((await response.json()).token).toBeTypeOf('string')
+    expect((await response.json()).user.role).toBe('ADMIN')
   })
 
   it('rejects unauthenticated transaction access', async () => {
@@ -46,26 +54,16 @@ describe('PayOps API integration', () => {
   })
 
   it('enforces role authorization', async () => {
-    const login = await fetch(`${baseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'fraud@payops.local', password: 'PayOps123!' }),
-    })
-    const token = (await login.json()).token as string
-    const response = await fetch(`${baseUrl}/api/v1/audit`, { headers: { Authorization: `Bearer ${token}` } })
+    const { cookie } = await loginCookies('fraud@payops.local', 'PayOps123!')
+    const response = await fetch(`${baseUrl}/api/v1/audit`, { headers: { Cookie: cookie } })
     expect(response.status).toBe(403)
     expect((await response.json()).error.code).toBe('FORBIDDEN')
   })
 
   it('returns server-paginated transactions', async () => {
-    const login = await fetch(`${baseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@payops.local', password: 'PayOps123!' }),
-    })
-    const token = (await login.json()).token as string
+    const { cookie } = await loginCookies('admin@payops.local', 'PayOps123!')
     const response = await fetch(`${baseUrl}/api/v1/transactions?page=1&limit=5`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Cookie: cookie },
     })
     const body = await response.json()
     expect(response.status).toBe(200)
@@ -74,15 +72,10 @@ describe('PayOps API integration', () => {
   })
 
   it('verifies MFA and returns a step-up token', async () => {
-    const login = await fetch(`${baseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@payops.local', password: 'PayOps123!' }),
-    })
-    const token = (await login.json()).token as string
+    const { cookie, csrf } = await loginCookies('admin@payops.local', 'PayOps123!')
     const response = await fetch(`${baseUrl}/auth/mfa/verify`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { Cookie: cookie, 'x-csrf-token': csrf, 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: '123456' }),
     })
     const body = await response.json()
