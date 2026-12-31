@@ -33,5 +33,17 @@ DB_TYPE=postgres DATABASE_URL=postgresql://... npm run start
 Production uses `synchronize: false`. Run the initial migration in
 `src/migrations/InitialSchema.ts` before deployment.
 
+From the repository root:
+
+```bash
+docker compose up -d postgres
+cd server
+npm run migration:run
+npm run db:seed
+```
+
+Use `npm run migration:revert`, `migration:show`, `db:reset`, and `db:seed`
+for migration and local database lifecycle management.
+
 Privileged PATCH actions require `Idempotency-Key`. API errors use a standard
 `error` envelope with code, message, request ID, correlation ID, path, and details.

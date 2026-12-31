@@ -48,6 +48,11 @@ cd server
 npm run dev       # API at 127.0.0.1:4000
 npm run build     # backend TypeScript build
 npm run start     # compiled API
+npm run migration:run
+npm run migration:revert
+npm run migration:show
+npm run db:seed
+npm run db:reset
 ```
 
 Swagger UI is available at `http://127.0.0.1:4000/docs`.
@@ -83,3 +88,4 @@ Privileged PATCH actions require an `Idempotency-Key` header. API errors use a s
 Local development uses an in-memory SQL.js data source and seeds demo records.
 Set `DB_TYPE=postgres` and `DATABASE_URL` for PostgreSQL production persistence.
 The initial PostgreSQL migration is in `server/src/migrations/InitialSchema.ts`.
+Run `docker compose up -d postgres` from the repository root for local PostgreSQL.
