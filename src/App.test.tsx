@@ -2,9 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
+import { apiClient } from './services/apiClient'
 import type { Transaction } from './types/domain'
 
 function renderApp(route = '/', transactions?: Transaction[], audit = false) {
@@ -36,9 +37,15 @@ function renderApp(route = '/', transactions?: Transaction[], audit = false) {
 
 describe('payment operations console', () => {
   it('renders the operations overview', async () => {
+    const summarySpy = vi.spyOn(apiClient, 'getSummary').mockResolvedValue({
+      volume: 28472, successRate: 98.42, totalAmount: 128420000, openFraudCases: 12,
+      reconciliationExceptions: 47, pendingSettlements: 18,
+      volumeSeries: [{ time: '00:00', volume: 920, success: 900 }],
+    })
     renderApp()
     expect(await screen.findByRole('heading', { name: 'Good morning, Andrew.' })).toBeInTheDocument()
     expect(screen.getByText('Transaction throughput')).toBeInTheDocument()
+    summarySpy.mockRestore()
   })
 
   it('navigates to transaction operations', async () => {

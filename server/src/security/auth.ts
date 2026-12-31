@@ -23,6 +23,10 @@ export function login(email: string, password: string) {
   return { token: jwt.sign(payload, jwtSecret, { expiresIn: '8h' }), user: payload }
 }
 
+export function issueToken(user: AuthUser) {
+  return jwt.sign(user, jwtSecret, { expiresIn: '8h' })
+}
+
 export function authenticate(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization
   if (!header?.startsWith('Bearer ')) return next(new AppError(401, 'AUTH_REQUIRED', 'Bearer authentication is required'))

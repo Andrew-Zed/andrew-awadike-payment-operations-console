@@ -4,6 +4,12 @@ import { AppError } from '../errors/AppError.js'
 import { authorize } from '../security/auth.js'
 import { idempotency, requireIdempotency } from '../middleware/idempotency.js'
 import { operationsService } from '../services/operationsService.js'
+import { runReconciliation } from '../services/reconciliationEngine.js'
+import { evaluateFraudRules } from '../services/fraudRulesEngine.js'
+import { appendAudit } from '../services/auditService.js'
+import { operationsEventBus, publishOperationEvent } from '../events/eventBus.js'
+import { dataSource } from '../config/dataSource.js'
+import { AuditEventEntity } from '../entities/AuditEventEntity.js'
 
 const asyncRoute = (handler: (req: any, res: any, next: any) => Promise<void>) => (req: any, res: any, next: any) => Promise.resolve(handler(req, res, next)).catch(next)
 export const apiRouter = Router()
@@ -20,7 +26,14 @@ apiRouter.patch('/fraud-cases/:id/status', authorize('FRAUD_ANALYST', 'ADMIN'), 
   if (!parsed.success) throw new AppError(400, 'INVALID_STATUS', 'Invalid fraud case status', parsed.error.flatten())
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
   if (!id) throw new AppError(400, 'INVALID_ID', 'Fraud case id is required')
-  res.json(await operationsService.updateFraudCase(id, parsed.data.status))
+  const item = await operationsService.updateFraudCase(id, parsed.data.status)
+  await appendAudit({
+    actor: req.auth?.sub ?? 'system', role: req.auth?.role ?? 'VIEWER', action: 'FRAUD_CASE_STATUS_CHANGED',
+    resource: id, beforeValue: { status: 'UNKNOWN' }, afterValue: item,
+    reason: req.body.reason ?? '', requestId: res.locals.requestId, correlationId: res.locals.correlationId,
+  })
+  publishOperationEvent('fraud.case.updated', item)
+  res.json(item)
 }))
 apiRouter.get('/reconciliation', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.reconciliation())))
 apiRouter.patch('/reconciliation/:id/status', authorize('FINANCE_OPERATOR', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
@@ -28,10 +41,46 @@ apiRouter.patch('/reconciliation/:id/status', authorize('FINANCE_OPERATOR', 'ADM
   if (!parsed.success) throw new AppError(400, 'INVALID_STATUS', 'Invalid reconciliation status', parsed.error.flatten())
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
   if (!id) throw new AppError(400, 'INVALID_ID', 'Reconciliation id is required')
-  res.json(await operationsService.updateReconciliation(id, parsed.data.status))
+  const item = await operationsService.updateReconciliation(id, parsed.data.status)
+  await appendAudit({
+    actor: req.auth?.sub ?? 'system', role: req.auth?.role ?? 'VIEWER', action: 'RECONCILIATION_STATUS_CHANGED',
+    resource: id, beforeValue: { status: 'UNKNOWN' }, afterValue: item,
+    reason: req.body.reason ?? '', requestId: res.locals.requestId, correlationId: res.locals.correlationId,
+  })
+  publishOperationEvent('reconciliation.updated', item)
+  res.json(item)
 }))
 apiRouter.get('/audit', authorize('ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.audit())))
+apiRouter.get('/audit-events', authorize('ADMIN'), asyncRoute(async (_req, res) => res.json(await dataSource.getRepository(AuditEventEntity).find({ order: { timestamp: 'DESC' } }))))
 apiRouter.get('/summary', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.summary())))
+apiRouter.post('/reconciliation/runs', authorize('FINANCE_OPERATOR', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  const parsed = z.object({ provider: z.string().min(1) }).safeParse(req.body)
+  if (!parsed.success) throw new AppError(400, 'INVALID_PROVIDER', 'Provider is required')
+  const result = await runReconciliation(parsed.data.provider, res.locals.correlationId)
+  publishOperationEvent('reconciliation.run.completed', result)
+  res.json(result)
+}))
+apiRouter.post('/fraud/rules/evaluate', authorize('FRAUD_ANALYST', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  const parsed = z.object({ transactionId: z.string().min(1) }).safeParse(req.body)
+  if (!parsed.success) throw new AppError(400, 'INVALID_TRANSACTION', 'Transaction id is required')
+  const result = await evaluateFraudRules(parsed.data.transactionId)
+  publishOperationEvent('fraud.rules.evaluated', result)
+  res.json(result)
+}))
+apiRouter.get('/events', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream')
+  res.setHeader('Cache-Control', 'no-cache')
+  res.setHeader('Connection', 'keep-alive')
+  res.flushHeaders()
+  const send = (event: unknown) => res.write(`data: ${JSON.stringify(event)}\n\n`)
+  const listener = (event: unknown) => send(event)
+  operationsEventBus.on('operation', listener)
+  const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 15_000)
+  res.on('close', () => {
+    clearInterval(heartbeat)
+    operationsEventBus.off('operation', listener)
+  })
+}))
 apiRouter.get('/settlements', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.settlements())))
 apiRouter.get('/providers', authorize('VIEWER', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.providers())))
 apiRouter.get('/alerts', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (_req, res) => res.json(await operationsService.alerts())))

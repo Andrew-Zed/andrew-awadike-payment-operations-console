@@ -1,5 +1,6 @@
 import 'reflect-metadata'
 import cors from 'cors'
+import cookieParser from 'cookie-parser'
 import express from 'express'
 import swaggerUi from 'swagger-ui-express'
 import { z } from 'zod'
@@ -10,10 +11,14 @@ import { requestContext } from './middleware/requestContext.js'
 import { apiRouter } from './routes/api.js'
 import { seed } from './seed.js'
 import { authenticate, login } from './security/auth.js'
+import { discovery, buildAuthorizationUrl, authorizationCodeGrant } from 'openid-client'
+import { issueToken } from './security/auth.js'
+import { randomUUID } from 'node:crypto'
 
 const app = express()
 app.use(requestContext)
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ?? 'http://127.0.0.1:4173' }))
+app.use(cookieParser())
 app.use(express.json({ limit: '100kb' }))
 
 const openApi = {
@@ -37,6 +42,45 @@ app.post('/auth/login', (req, res, next) => {
   const result = login(parsed.data.email, parsed.data.password)
   if (!result) return next(new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is invalid'))
   res.json(result)
+})
+
+app.get('/auth/oidc/login', async (_req, res, next) => {
+  try {
+    const issuer = process.env.OIDC_ISSUER
+    const clientId = process.env.OIDC_CLIENT_ID
+    if (!issuer || !clientId) throw new AppError(501, 'OIDC_NOT_CONFIGURED', 'OIDC provider is not configured')
+    const config = await discovery(new URL(issuer), clientId, process.env.OIDC_CLIENT_SECRET)
+    const state = randomUUID()
+    const nonce = randomUUID()
+    const redirectUri = process.env.OIDC_REDIRECT_URI ?? 'http://127.0.0.1:4000/auth/oidc/callback'
+    const url = buildAuthorizationUrl(config, { redirect_uri: redirectUri, scope: 'openid profile email', state, nonce })
+    res.cookie('oidc_state', state, { httpOnly: true, sameSite: 'lax' })
+    res.cookie('oidc_nonce', nonce, { httpOnly: true, sameSite: 'lax' })
+    res.redirect(url.toString())
+  } catch (error) {
+    next(error)
+  }
+})
+
+app.get('/auth/oidc/callback', async (req, res, next) => {
+  try {
+    const issuer = process.env.OIDC_ISSUER
+    const clientId = process.env.OIDC_CLIENT_ID
+    if (!issuer || !clientId) throw new AppError(501, 'OIDC_NOT_CONFIGURED', 'OIDC provider is not configured')
+    const config = await discovery(new URL(issuer), clientId, process.env.OIDC_CLIENT_SECRET)
+    const tokens = await authorizationCodeGrant(config, new URL(req.originalUrl, 'http://127.0.0.1:4000'), {
+      expectedState: req.cookies?.oidc_state,
+      expectedNonce: req.cookies?.oidc_nonce,
+    })
+    const claims = tokens.claims()
+    const role = Array.isArray(claims?.groups) && claims.groups.includes('payops-admin') ? 'ADMIN' : 'VIEWER'
+    const user = { sub: claims?.sub ?? 'oidc-user', name: String(claims?.name ?? claims?.email ?? 'OIDC Operator'), role: role as 'ADMIN' | 'VIEWER' }
+    const token = issueToken(user)
+    const client = process.env.CLIENT_ORIGIN ?? 'http://127.0.0.1:4173'
+    res.redirect(`${client}/login?oidc_token=${encodeURIComponent(token)}&oidc_user=${encodeURIComponent(JSON.stringify(user))}`)
+  } catch (error) {
+    next(error)
+  }
 })
 
 app.use('/api/v1', authenticate, apiRouter)
