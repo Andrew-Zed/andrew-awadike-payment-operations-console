@@ -17,6 +17,7 @@ layer that can be replaced with real payment, risk, and settlement services.
 - **Audit trail** — searchable operator actions, resource changes, IP addresses, and access decisions
 - **Reports** — finance, risk, operations, and compliance report generation/download
 - **Settings** — workspace preferences, team roles, notifications, MFA, and environment controls
+- **Authentication** — JWT operator login with demo ADMIN, FRAUD_ANALYST, and FINANCE_OPERATOR accounts
 
 ## Commands
 
@@ -29,6 +30,10 @@ layer that can be replaced with real payment, risk, and settlement services.
 ## Architecture
 
 - React 19 + TypeScript + Vite
+- Express + TypeScript backend with JWT authentication and role authorization
+- TypeORM with SQL.js local validation and PostgreSQL production configuration
+- OpenAPI/Swagger documentation at `/docs`
+- Typed frontend API client for transaction, fraud, reconciliation, and audit operations
 - React Router for workspace navigation
 - TanStack Query for async server state
 - Lazy-loaded routes for workspace-level code splitting
@@ -39,6 +44,22 @@ layer that can be replaced with real payment, risk, and settlement services.
 - Vitest + Testing Library component coverage
 - GitHub Actions CI for lint, test, and build
 - Repository-local Vite/Vitest and TypeScript build caches
+
+## Phase 1 API
+
+The `server/` package provides the real backend boundary:
+
+- `POST /auth/login`
+- `GET /api/v1/transactions?page=&limit=&status=`
+- `GET /api/v1/fraud-cases`
+- `PATCH /api/v1/fraud-cases/:id/status`
+- `GET /api/v1/reconciliation`
+- `PATCH /api/v1/reconciliation/:id/status`
+- `GET /api/v1/audit`
+- `GET /docs` Swagger UI
+
+Run the backend with `cd server && npm run dev`. The local SQL.js data source is in-memory;
+set `DB_TYPE=postgres` and `DATABASE_URL` for PostgreSQL production persistence.
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
