@@ -4,16 +4,22 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from './App'
+import { AuthProvider } from './auth/AuthProvider'
 import type { Transaction } from './types/domain'
 
-function renderApp(route = '/', transactions?: Transaction[]) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderApp(route = '/', transactions?: Transaction[], audit = false) {
+  localStorage.setItem('payops_token', 'test-token')
+  localStorage.setItem('payops_user', JSON.stringify({ sub: 'admin@payops.local', name: 'Andrew Awadike', role: 'ADMIN' }))
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   if (transactions) queryClient.setQueryData(['transactions'], transactions)
+  if (audit) queryClient.setQueryData(['audit'], [{ id: 'AU-1', actor: 'Andrew Awadike', action: 'Escalated fraud case', resource: 'FC-1042', timestamp: '2026-12-31T10:00:00Z', ipAddress: '102.89.44.12', status: 'SUCCESS' }])
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[route]}>
-        <App />
-      </MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[route]}>
+          <App />
+        </MemoryRouter>
+      </AuthProvider>
     </QueryClientProvider>,
   )
 }
@@ -27,7 +33,7 @@ describe('payment operations console', () => {
 
   it('navigates to transaction operations', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp('/', [{ id: 'TX-1', reference: 'PAY-001', customer: 'Ada Nwosu', amount: 12500, currency: 'NGN', channel: 'CARD', provider: 'Paystack', status: 'SUCCESS', createdAt: '2026-12-31T10:00:00Z', riskScore: 12 }])
     await user.click(await screen.findByRole('link', { name: 'Transactions' }))
     expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeInTheDocument()
   })
@@ -53,7 +59,7 @@ describe('payment operations console', () => {
     ['/customers', 'Customer 360'],
     ['/settings', 'Settings'],
   ])('renders the complete %s workspace', async (route, heading) => {
-    renderApp(route)
+    renderApp(route, undefined, route === '/audit')
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
   })
 })
