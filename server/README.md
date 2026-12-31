@@ -2,6 +2,9 @@
 
 TypeScript Express API for the PayOps Payment Operations Console.
 
+The server uses controller routes, service orchestration, repository persistence,
+request/correlation context, standardized error envelopes, and idempotency middleware.
+
 ## Run
 
 ```bash
@@ -29,3 +32,6 @@ DB_TYPE=postgres DATABASE_URL=postgresql://... npm run start
 
 Production uses `synchronize: false`. Run the initial migration in
 `src/migrations/InitialSchema.ts` before deployment.
+
+Privileged PATCH actions require `Idempotency-Key`. API errors use a standard
+`error` envelope with code, message, request ID, correlation ID, path, and details.

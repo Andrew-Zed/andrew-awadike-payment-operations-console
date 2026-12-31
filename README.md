@@ -22,6 +22,8 @@ reports, and settings.
 
 - React 19 + TypeScript + Vite
 - Express + TypeScript backend with JWT authentication and role authorization
+- Modular routes, service, and repository layers
+- Request/correlation IDs, standard error envelopes, and idempotency middleware
 - TypeORM with SQL.js local validation and PostgreSQL production configuration
 - OpenAPI/Swagger documentation at `/docs`
 - Typed frontend API client for every workspace
@@ -74,6 +76,9 @@ Swagger UI is available at `http://127.0.0.1:4000/docs`.
 - `GET /api/v1/customers/:id`
 - `GET /api/v1/settings/workspace`
 - `PATCH /api/v1/settings/workspace`
+
+Privileged PATCH actions require an `Idempotency-Key` header. API errors use a standard
+`error` envelope with code, message, request ID, correlation ID, path, and details.
 
 Local development uses an in-memory SQL.js data source and seeds demo records.
 Set `DB_TYPE=postgres` and `DATABASE_URL` for PostgreSQL production persistence.
