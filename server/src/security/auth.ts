@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 import jwt from 'jsonwebtoken'
 import { z } from 'zod'
+import { AppError } from '../errors/AppError.js'
 
 export type Role = 'VIEWER' | 'FRAUD_ANALYST' | 'FINANCE_OPERATOR' | 'ADMIN'
 export type AuthUser = { sub: string; name: string; role: Role }
@@ -24,18 +25,18 @@ export function login(email: string, password: string) {
 
 export function authenticate(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization
-  if (!header?.startsWith('Bearer ')) return res.status(401).json({ error: 'AUTH_REQUIRED' })
+  if (!header?.startsWith('Bearer ')) return next(new AppError(401, 'AUTH_REQUIRED', 'Bearer authentication is required'))
   try {
     req.auth = jwt.verify(header.slice(7), jwtSecret) as AuthUser
     next()
   } catch {
-    res.status(401).json({ error: 'INVALID_TOKEN' })
+    next(new AppError(401, 'INVALID_TOKEN', 'Access token is invalid or expired'))
   }
 }
 
 export function authorize(...roles: Role[]) {
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.auth || !roles.includes(req.auth.role)) return res.status(403).json({ error: 'FORBIDDEN' })
+    if (!req.auth || !roles.includes(req.auth.role)) return next(new AppError(403, 'FORBIDDEN', 'Role does not have permission for this action'))
     next()
   }
 }
