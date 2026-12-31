@@ -1,4 +1,35 @@
-# React + TypeScript + Vite
+# PayOps — Payment Operations Console
+
+A production-style React + TypeScript dashboard for payment operations, fraud investigation,
+and transaction reconciliation. The application uses typed domain models and a mock API
+layer that can be replaced with real payment, risk, and settlement services.
+
+## Workspaces
+
+- **Overview** — live volume, success rate, processed value, fraud, and reconciliation alerts
+- **Transactions** — searchable and filterable payment activity
+- **Fraud investigation** — priority queue, risk signals, case detail, and decision actions
+- **Reconciliation** — provider/internal record matching, exception queue, and resolve actions
+
+## Commands
+
+- `npm run dev` — local development server
+- `npm test` — component tests
+- `npm run lint` — Oxlint source checks
+- `npm run build` — type-check and production build
+- `npm run preview` — preview production build
+
+## Architecture
+
+- React 19 + TypeScript + Vite
+- React Router for workspace navigation
+- TanStack Query for async server state
+- Zustand available for future client state
+- Recharts for throughput visualization
+- Lucide for accessible interface icons
+- Typed mock API with async loading and mutation behavior
+- Vitest + Testing Library component coverage
+- GitHub Actions CI for lint, test, and build
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
