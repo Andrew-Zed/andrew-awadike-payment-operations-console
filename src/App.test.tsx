@@ -13,6 +13,16 @@ function renderApp(route = '/', transactions?: Transaction[], audit = false) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   if (transactions) queryClient.setQueryData(['transactions'], transactions)
   if (audit) queryClient.setQueryData(['audit'], [{ id: 'AU-1', actor: 'Andrew Awadike', action: 'Escalated fraud case', resource: 'FC-1042', timestamp: '2026-12-31T10:00:00Z', ipAddress: '102.89.44.12', status: 'SUCCESS' }])
+  if (route === '/') queryClient.setQueryData(['summary'], {
+    volume: 28472, successRate: 98.42, totalAmount: 128420000, openFraudCases: 12,
+    reconciliationExceptions: 47, pendingSettlements: 18,
+    volumeSeries: [{ time: '00:00', volume: 920, success: 900 }],
+  })
+  if (route === '/customers') queryClient.setQueryData(['customer', 'CUST-88421'], {
+    id: 'CUST-88421', name: 'Adebayo Johnson', email: 'adebayo.j@example.com',
+    phone: '+234 803 *** 9012', status: 'VERIFIED', lifetimeVolume: 2845000,
+    transactionCount: 142, riskScore: 18, tags: ['VIP', 'Verified', 'Low risk'],
+  })
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
