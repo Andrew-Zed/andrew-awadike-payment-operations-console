@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { LoginPage } from './auth/LoginPage'
+import { RequireAuth } from './auth/RequireAuth'
 import { AppShell } from './components/AppShell'
 
 const OverviewPage = lazy(() => import('./features/overview/OverviewPage').then((module) => ({ default: module.OverviewPage })))
@@ -17,7 +19,9 @@ const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then(
 function App() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
         <Route index element={<Suspense fallback={<div className="loading-state">Loading overview...</div>}><OverviewPage /></Suspense>} />
         <Route path="transactions" element={<Suspense fallback={<div className="loading-state">Loading transactions...</div>}><TransactionsPage /></Suspense>} />
         <Route path="fraud" element={<Suspense fallback={<div className="loading-state">Loading fraud queue...</div>}><FraudPage /></Suspense>} />
@@ -30,6 +34,7 @@ function App() {
         <Route path="customers" element={<Suspense fallback={<div className="loading-state">Loading customer...</div>}><CustomersPage /></Suspense>} />
         <Route path="settings" element={<Suspense fallback={<div className="loading-state">Loading settings...</div>}><SettingsPage /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
       </Route>
     </Routes>
   )
