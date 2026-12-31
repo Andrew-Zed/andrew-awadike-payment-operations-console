@@ -90,6 +90,16 @@ export const apiClient = {
       `/api/v1/transactions?page=1&limit=100${query}`,
     )
   },
+  createExport(type: 'transactions' | 'fraud' | 'reconciliation' | 'audit') {
+    return request<{ id: string; type: string; status: string }>('/api/v1/exports', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ type }),
+    })
+  },
+  getExport(id: string) {
+    return request<{ id: string; type: string; status: string; downloadUrl?: string }>(`/api/v1/exports/${id}`)
+  },
   getFraudCases() {
     return request<FraudCase[]>('/api/v1/fraud-cases')
   },

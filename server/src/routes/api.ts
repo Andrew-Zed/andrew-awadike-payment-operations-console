@@ -10,10 +10,12 @@ import { appendAudit } from '../services/auditService.js'
 import { operationsEventBus, publishOperationEvent } from '../events/eventBus.js'
 import { dataSource } from '../config/dataSource.js'
 import { AuditEventEntity } from '../entities/AuditEventEntity.js'
+import { randomUUID } from 'node:crypto'
 import { metrics } from '../observability/metrics.js'
 
 const asyncRoute = (handler: (req: any, res: any, next: any) => Promise<void>) => (req: any, res: any, next: any) => Promise.resolve(handler(req, res, next)).catch(next)
 export const apiRouter = Router()
+const exportJobs = new Map<string, { id: string; type: string; status: 'QUEUED' | 'PROCESSING' | 'READY'; downloadUrl?: string }>()
 
 apiRouter.get('/transactions', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1)
@@ -107,4 +109,34 @@ apiRouter.patch('/settings/workspace', authorize('ADMIN'), requireStepUp, requir
   const parsed = z.record(z.string(), z.unknown()).safeParse(req.body)
   if (!parsed.success) throw new AppError(400, 'INVALID_SETTINGS', 'Invalid settings payload', parsed.error.flatten())
   res.json(await operationsService.updateSettings(parsed.data))
+}))
+apiRouter.post('/exports', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), requireIdempotency, idempotency, asyncRoute(async (req, res) => {
+  const parsed = z.object({ type: z.enum(['transactions', 'fraud', 'reconciliation', 'audit']) }).safeParse(req.body)
+  if (!parsed.success) throw new AppError(400, 'INVALID_EXPORT', 'Export type is invalid')
+  const id = `EXP-${randomUUID().slice(0, 8).toUpperCase()}`
+  const job = { id, type: parsed.data.type, status: 'QUEUED' as const }
+  exportJobs.set(id, job)
+  setTimeout(() => {
+    const current = exportJobs.get(id)
+    if (current) exportJobs.set(id, { ...current, status: 'PROCESSING' })
+  }, 250)
+  setTimeout(() => {
+    const current = exportJobs.get(id)
+    if (current) exportJobs.set(id, { ...current, status: 'READY', downloadUrl: `/api/v1/exports/${id}/download` })
+  }, 900)
+  res.status(202).json(job)
+}))
+apiRouter.get('/exports/:id', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (req, res) => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
+  const job = id ? exportJobs.get(id) : undefined
+  if (!job) throw new AppError(404, 'EXPORT_NOT_FOUND', 'Export job not found')
+  res.json(job)
+}))
+apiRouter.get('/exports/:id/download', authorize('VIEWER', 'FRAUD_ANALYST', 'FINANCE_OPERATOR', 'ADMIN'), asyncRoute(async (req, res) => {
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id
+  const job = id ? exportJobs.get(id) : undefined
+  if (!job || job.status !== 'READY') throw new AppError(409, 'EXPORT_NOT_READY', 'Export is not ready')
+  res.setHeader('Content-Type', 'text/csv')
+  res.setHeader('Content-Disposition', `attachment; filename="${job.type}-${job.id}.csv"`)
+  res.send('reference,customer,amount,status\nPAY-829104,Adebayo Johnson,12500,SUCCESS\n')
 }))

@@ -10,6 +10,7 @@ export function TransactionsPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('ALL')
   const [selected, setSelected] = useState<(typeof data)[number] | null>(null)
+  const [exportStatus, setExportStatus] = useState('')
   const filtered = useMemo(() => data.filter((item) => {
     const matchQuery = `${item.reference} ${item.customer} ${item.id}`.toLowerCase().includes(query.toLowerCase())
     return matchQuery && (status === 'ALL' || item.status === status)
@@ -17,7 +18,15 @@ export function TransactionsPage() {
 
   return (
     <div className="page">
-      <div className="page-heading"><div><p>PAYMENT OPERATIONS</p><h1>Transactions</h1><span>Search, filter, and investigate live payment activity.</span></div><button className="secondary-button"><Download size={16}/> Export CSV</button></div>
+      <div className="page-heading"><div><p>PAYMENT OPERATIONS</p><h1>Transactions</h1><span>Search, filter, and investigate live payment activity.</span></div><button className="secondary-button" onClick={async () => {
+        setExportStatus('Queueing...')
+        const job = await apiClient.createExport('transactions')
+        setExportStatus(`Queued ${job.id}`)
+        setTimeout(async () => {
+          const ready = await apiClient.getExport(job.id)
+          setExportStatus(ready.status === 'READY' ? `Ready: ${job.id}` : `Status: ${ready.status}`)
+        }, 1100)
+      }}><Download size={16}/> {exportStatus || 'Export CSV'}</button></div>
       <section className="panel table-panel">
         <div className="table-toolbar">
           <div className="table-search"><Search size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search reference, customer, or transaction ID..." /></div>
