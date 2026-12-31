@@ -1,0 +1,30 @@
+# PayOps API
+
+TypeScript Express API for the PayOps Payment Operations Console.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+The API listens on `http://127.0.0.1:4000`. Swagger UI is available at
+`http://127.0.0.1:4000/docs`.
+
+## Demo login
+
+- `admin@payops.local` / `PayOps123!` — ADMIN
+- `fraud@payops.local` / `PayOps123!` — FRAUD_ANALYST
+- `finance@payops.local` / `PayOps123!` — FINANCE_OPERATOR
+
+## Persistence
+
+Local development uses an in-memory SQL.js data source and seeds demo records.
+For PostgreSQL production:
+
+```bash
+DB_TYPE=postgres DATABASE_URL=postgresql://... npm run start
+```
+
+Production uses `synchronize: false`; add and run TypeORM migrations before deployment.
