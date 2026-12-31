@@ -6,10 +6,17 @@ layer that can be replaced with real payment, risk, and settlement services.
 
 ## Workspaces
 
-- **Overview** — live volume, success rate, processed value, fraud, and reconciliation alerts
+- **Overview** — live volume, success rate, processed value, throughput, fraud, and reconciliation alerts
 - **Transactions** — searchable and filterable payment activity
 - **Fraud investigation** — priority queue, risk signals, case detail, and decision actions
 - **Reconciliation** — provider/internal record matching, exception queue, and resolve actions
+- **Settlements** — provider settlement batches, expected dates, and exception monitoring
+- **Provider health** — API availability, latency, success rate, webhook health, and provider event log
+- **Alerts & incidents** — severity queue, triage, assignee, and resolve actions
+- **Customer 360** — verified customer context, lifetime volume, risk profile, and recent activity
+- **Audit trail** — searchable operator actions, resource changes, IP addresses, and access decisions
+- **Reports** — finance, risk, operations, and compliance report generation/download
+- **Settings** — workspace preferences, team roles, notifications, MFA, and environment controls
 
 ## Commands
 
@@ -24,12 +31,14 @@ layer that can be replaced with real payment, risk, and settlement services.
 - React 19 + TypeScript + Vite
 - React Router for workspace navigation
 - TanStack Query for async server state
+- Lazy-loaded routes for workspace-level code splitting
 - Zustand available for future client state
 - Recharts for throughput visualization
 - Lucide for accessible interface icons
 - Typed mock API with async loading and mutation behavior
 - Vitest + Testing Library component coverage
 - GitHub Actions CI for lint, test, and build
+- Repository-local Vite/Vitest and TypeScript build caches
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
